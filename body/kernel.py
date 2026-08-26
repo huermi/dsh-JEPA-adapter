@@ -121,7 +121,10 @@ class JepaBody:
             min_sim=getattr(self.config, "respond_min_sim", 0.45),
             cap=getattr(self.config, "respond_cap", 300), seed=seed,
             soft_align=getattr(self.config, "soft_align", True),
-            soft_align_alpha=getattr(self.config, "soft_align_alpha", 0.1))
+            soft_align_alpha=getattr(self.config, "soft_align_alpha", 0.1),
+            conflict_gate=getattr(self.config, "conflict_gate", True),
+            lam_enabled=getattr(self.config, "lam_enabled", False),
+            lam_alpha=getattr(self.config, "lam_alpha", 0.1))
         # 调用模式记忆: 学会完整工具调用 (情境→工具+参数), 支撑多步任务
         from call_memory import CallMemory
         self.call_mem = CallMemory(seed=seed)
@@ -154,6 +157,11 @@ class JepaBody:
         self._explore_success = False              # 探索已获有效信息 → 本任务停探
         self._last_block = "none"                  # 最近受阻类型 (落点1 诊断):
         self._tool_use_counter: dict[str, int] = {}  # 工具调用分布 (落点4: 价值萎缩检测)
+        # ── 受阻事件流 (S2 自主信号源): 每轮决策 emit 一条 —
+        # 自治层 (curiosity/task_queue) 从这里读"模型被什么卡住" →
+        # 生成自主目标. 有界队列 (最多保留 200 条, 防膨胀).
+        self.block_events: list[dict] = []
+        self.block_events_cap = 200
         self.register_tool(
             "respond", lambda text="": text,
             "respond to the user with text output",
@@ -646,6 +654,7 @@ class JepaBody:
                     self.stats["tool_calls"] += 1
                     self._tool_use_counter[tool] = self._tool_use_counter.get(tool, 0) + 1
                     self.t += 1
+                    self._emit_block_event("call_memory_hit", messages)
                     return {
                         "content": "",
                         "tool_calls": [{
@@ -666,6 +675,7 @@ class JepaBody:
                                           task_text=self._task_of(messages))
             if text is not None:
                 self.t += 1
+                self._emit_block_event("retrieval_hit", messages)
                 return {"content": text, "tool_calls": [], "via": "retrieval"}
             # 受阻显式化 (落点1, 命题2): 区分"无知识"/"有候选但不可信"/"矛盾"
             # (矛盾=高级受阻: 互斥矛盾未裁决或命中输方 → 弃权 → 查证裁决).
@@ -676,6 +686,9 @@ class JepaBody:
                 self._last_block = ("low_confidence"
                                     if (rs.last_sim >= rs.min_sim and rs.last_sim > 0)
                                     else "retrieval_miss")
+            # S2 受阻事件: 检索 miss → 这是自治层最关心的信号
+            # ("模型被什么卡住" = 自主目标的候选来源)
+            self._emit_block_event(f"blocked:{self._last_block}", messages)
 
         # 1.5) 自由学习探索: 检索未命中 → 语义试错一次 (预算内).
         #     执行结果由 tool_result_step 学习 → 下次检索命中.
@@ -691,6 +704,7 @@ class JepaBody:
                     self.stats["explores"] = self.stats.get("explores", 0) + 1
                     self._tool_use_counter[tool] = self._tool_use_counter.get(tool, 0) + 1
                     self.t += 1
+                    self._emit_block_event("explore", messages)
                     return {
                         "content": "",
                         "tool_calls": [{
@@ -704,6 +718,7 @@ class JepaBody:
 
         # 3) 收尾: 无可用经验 → 默认回应 (任务结束由 harness 判定)
         self.t += 1
+        self._emit_block_event("default", messages)
         return {"content": "Task complete. No more actions needed.",
                 "tool_calls": [], "via": "default"}
 
@@ -781,6 +796,18 @@ class JepaBody:
                 return str(m["content"])[:300]
         return ""
 
+    def _emit_block_event(self, event_type: str, messages: list[dict]) -> None:
+        """S2 自主信号源: 每轮决策 emit 一条受阻/命中事件.
+        自治层 (curiosity/task_queue) 消费: "模型被什么卡住" = 自主目标来源.
+        有界队列 (cap 200), 仅保留事件类型 + 任务摘要 + 时间戳."""
+        if len(self.block_events) >= self.block_events_cap:
+            self.block_events.pop(0)
+        self.block_events.append({
+            "type": event_type,
+            "task": self._task_of(messages),
+            "t": self.t,
+        })
+
     def tool_result_step(self, tool_calls: list[dict],
                          tool_results: list[str],
                          context_messages: Optional[list[dict]] = None,
@@ -789,7 +816,10 @@ class JepaBody:
         核心: 把 (工具结果前的情境 → 工具+参数 → 结果) 存入调用记忆,
         并用真实 (z, a_t, z_next) 训练工具世界模型 (预测器学会工具效果).
         perfs (可选): 任务级绩效 — 由外部判定器给出 (如测试题答案对错),
-        反映"是否推动了任务", 而非"工具是否执行成功". 缺省: 无 ERROR 即成功."""
+        反映"是否推动了任务", 而非"工具是否执行成功". 缺省: 无 ERROR 即成功.
+        消融门控: JEPA_NO_TOOL_LEARN=1 关闭学习 (baseline_ablation 用)."""
+        if os.environ.get("JEPA_NO_TOOL_LEARN", "").strip().lower() in ("1", "true"):
+            return {}
         if self.config.memory:
             for i, (tc, tr) in enumerate(zip(tool_calls, tool_results)):
                 fn = tc.get("function", {})
@@ -884,6 +914,7 @@ class JepaBody:
             "call_mem": self.call_mem.calls,
             "call_mem_meta": getattr(self.call_mem, "meta", {}),
             "call_mem_prior": getattr(self.call_mem, "tool_prior", {}),
+            "block_events": getattr(self, "block_events", []),
             "tool_wm_W1": twm.W1 if twm else None,
             "tool_wm_W2": twm.W2 if twm else None,
             "tool_effect": self._tool_effect,
@@ -947,6 +978,8 @@ class JepaBody:
         if hasattr(self.call_mem, "meta"):
             self.call_mem.meta = st.get("call_mem_meta", {})
             self.call_mem.tool_prior = st.get("call_mem_prior", {})
+            if st.get("block_events"):
+                self.block_events = list(st["block_events"])
             # 旧存档兼容: 无 meta 时从 result/perf 重建状态
             if not self.call_mem.meta and self.call_mem.calls:
                 self.call_mem.meta = {

@@ -11,6 +11,7 @@ JEPA 在语义三槽情境 + 预测验证下:
   3. 陌生任务不盲调 (不选 interrupt_agent 等内部工具)
 """
 import os as _os
+import os
 REPO_ROOT = _os.path.dirname(_os.path.abspath(__file__))
 import json
 import urllib.request

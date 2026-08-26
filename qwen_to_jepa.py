@@ -13,6 +13,7 @@ Qwen2.5-0.5B 权重 → JEPA 编码器 (qwen_to_jepa.py)
     (InfoNCE) → LLM 的语义知识"编码"进 JEPA 可用的权重
 """
 import torch
+import os
 import torch.nn as nn
 import torch.nn.functional as F
 from safetensors.torch import load_file

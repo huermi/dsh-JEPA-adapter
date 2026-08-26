@@ -2,6 +2,7 @@
 四场景: ①互斥裁决(验证历史加权) ②互补并存(条件差异) ③待求证升级(弃权触发查证)
 ④冗余同义(不构成矛盾). 合成向量 + 文本, 快速."""
 import os as _os
+import os
 REPO_ROOT = _os.path.dirname(_os.path.abspath(__file__))
 import sys
 import numpy as np

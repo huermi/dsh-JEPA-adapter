@@ -30,9 +30,12 @@ from typing import Optional
 
 import numpy as np
 
-# 模型缓存放仓库 models/ 目录 (默认; JEPA_MODEL_DIR 可覆盖)
+# 模型缓存放仓库根 models/ 目录 (默认; JEPA_MODEL_DIR 可覆盖)
+# 注意: 本文件在 body/ 下, REPO_ROOT=body → 项目根需再上跳一级
+PROJECT_ROOT = os.path.dirname(REPO_ROOT)
 MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
-MODEL_DIR = os.environ.get("JEPA_MODEL_DIR", os.path.join(REPO_ROOT, "models"))
+MODEL_DIR = os.environ.get("JEPA_MODEL_DIR",
+                           os.path.join(PROJECT_ROOT, "models"))
 os.environ.setdefault("HF_HOME", MODEL_DIR)
 os.environ.setdefault("HF_ENDPOINT", "https://hf-mirror.com")
 # 默认强制离线: 模型已本地缓存 (<REPO_ROOT>/models). transformers/sentence_transformers

@@ -8,6 +8,7 @@
 方法: 记录任务前后 记忆条目数 / 预测器权重 / Configurator 速率 / 原型数
 """
 import os as _os
+import os
 REPO_ROOT = _os.path.dirname(_os.path.abspath(__file__))
 import sys
 import numpy as np

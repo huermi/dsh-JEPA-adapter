@@ -3,6 +3,7 @@
 ③core 巩固分归档(遗忘=归档非删除) ④W 衰减+G 保护 ⑤冲突评审.
 合成向量场景 (不依赖 MiniLM, 快速)."""
 import os as _os
+import os
 REPO_ROOT = _os.path.dirname(_os.path.abspath(__file__))
 import sys
 import numpy as np

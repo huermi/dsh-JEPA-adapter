@@ -8,6 +8,7 @@ DeepSeek harness 插件端到端验证 (plugin_check.py)
 [5] 存档: save → 修改 → load → 回到存档状态
 """
 import os as _os
+import os
 REPO_ROOT = _os.path.dirname(_os.path.abspath(__file__))
 import json
 import sys

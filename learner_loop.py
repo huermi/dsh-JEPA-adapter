@@ -175,6 +175,10 @@ def main():
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--no-soft-align", action="store_true",
                     help="关闭 AdaJEPA 软校准 (对照实验)")
+    ap.add_argument("--no-explore", action="store_true",
+                    help="关闭受阻触发探索 (消融对照: JEPA_EXPLORE=0 等价)")
+    ap.add_argument("--no-conflict", action="store_true",
+                    help="关闭矛盾处理协议 (消融对照)")
     args = ap.parse_args()
     subjects = [s.strip() for s in args.subjects.split(",") if s.strip()]
 
@@ -193,7 +197,9 @@ def main():
                         config=PluginConfig(seed=args.seed,
                                             respond_cap=2000,
                                             respond_min_sim=0.18,
-                                            soft_align=not args.no_soft_align))
+                                            soft_align=not args.no_soft_align,
+                                            explore=not args.no_explore,
+                                            conflict_gate=not args.no_conflict))
         # 校准表更新开关 (JEPA_NO_CALIB=1 禁用 — 隔离 calib 对检索行为的影响)
         if os.environ.get("JEPA_NO_CALIB", "0") == "1":
             body.responder.calib_update = False

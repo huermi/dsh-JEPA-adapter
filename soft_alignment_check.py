@@ -8,6 +8,7 @@ AdaJEPA 软校准验证 (soft_alignment_check.py) — 落点5
      ④kernel 集成 — soft_align 配置生效
 """
 import os as _os
+import os
 REPO_ROOT = _os.path.dirname(_os.path.abspath(__file__))
 import sys
 

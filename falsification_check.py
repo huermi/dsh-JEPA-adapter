@@ -7,6 +7,7 @@
 对应命题5: 积累对象 = 可证伪因果范式, "检索命中的回答要求与结果一致才可复用".
 """
 import os as _os
+import os
 REPO_ROOT = _os.path.dirname(_os.path.abspath(__file__))
 import sys
 

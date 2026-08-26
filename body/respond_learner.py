@@ -35,7 +35,8 @@ class RespondLearner:
     def __init__(self, min_sim: float = 0.45, cap: int = 300, seed: int = 0,
                  margin_thresh: float = 0.15, calib_thresh: float = 0.5,
                  soft_align: bool = True, soft_align_alpha: float = 0.1,
-                 conflict_gate: bool = True):
+                 conflict_gate: bool = True,
+                 lam_enabled: bool = False, lam_alpha: float = 0.1):
         """
         min_sim: 检索复用的相似度阈值 (太低 → 乱套用, 太高 → 总未命中).
                  经验少时建议偏低; 可后续做自适应分位 (surprise 阈值教训).
@@ -101,7 +102,8 @@ class RespondLearner:
         # delta 规则闭式在线更新 (无反向传播, CPU 微秒级);
         # 检索 miss → W 预测兜底 (模糊变体/未见变体的线性泛化).
         self.W: Optional[np.ndarray] = None    # (emb_dim, z_dim), 惰性初始化
-        self.lam_alpha = 0.1                   # delta 学习率
+        self.lam_enabled = lam_enabled         # 专项开关 (辩证审视: 事实型任务无效)
+        self.lam_alpha = lam_alpha             # delta 学习率
         self.lam_ans_thresh = 0.55             # W 答案匹配置信底线
         # ── W 层遗忘 (弹性权重, EWC 对角线近似) ──
         # 慢衰减: 每次更新 W *= (1-λ) — 过时映射随时间淡出.
@@ -274,8 +276,8 @@ class RespondLearner:
             self.stats["misses"] += 1
             return None
         if best is None or best_sim < self.min_sim:
-            # 无知识 (retrieval_miss) → W 兜底 (权重记忆线性泛化)
-            lam_text = self._lam_fallback(z)
+            # 无知识 (retrieval_miss) → W 兜底 (专项开关: 仅关系推理域启用)
+            lam_text = self._lam_fallback(z) if self.lam_enabled else None
             if lam_text is not None:
                 return lam_text
             self.last_sim = best_sim if best is not None else 0.0
@@ -284,10 +286,8 @@ class RespondLearner:
         if (weak_hit and self._calib2_p(best_sim, margin) < self.calib_thresh) \
                 or self._calib_p(best_sim) < self.calib_thresh:
             # 低置信受阻 (LeCun: 兼容度 P(对|sim,margin) 从经验学, 非手工阈值)
-            # → W 兜底 (权重记忆线性泛化).
-            # 关键: 内化评估 1% 的根因是同科短答案条目 margin 全拒 (此分支),
-            # W 兜底必须覆盖此分支才有意义.
-            lam_text = self._lam_fallback(z)
+            # → W 兜底 (专项开关).
+            lam_text = self._lam_fallback(z) if self.lam_enabled else None
             if lam_text is not None:
                 return lam_text
             self.last_sim = best_sim
@@ -399,7 +399,8 @@ class RespondLearner:
         if correct:
             self._soft_align(self._last_fast_z, i)   # AdaJEPA 软校准 (判定正确)
             if i in self.answer_vecs:
-                self._learn_lam_vec(self._last_fast_z,
+                if self.lam_enabled:
+                    self._learn_lam_vec(self._last_fast_z,
                                     self.answer_vecs[i])  # W 强化 (判定反馈)
         self._last_fast_ok = False   # 只消费一次
 
@@ -444,7 +445,8 @@ class RespondLearner:
                         self.pass_scores.pop(i, None)   # 覆盖 → 旧通过分作废
                         self.entry_meta[i] = {"learned_at": self.tick,
                                               "correct_n": 0, "wrong_n": 0}
-                        self._learn_lam(zn, text)       # W 监督更新 (权重记忆)
+                        if self.lam_enabled:
+                            self._learn_lam(zn, text)   # W 监督更新 (专项)
                     if pool is self.pairs:
                         self.lifecycle["covered"] += 1  # 扬弃 (旧知识被新知识取代)
                     return
@@ -454,8 +456,9 @@ class RespondLearner:
             self._detect_contradictions(zn, text)
         store.append((z, text))
         if not core:
-            self._learn_lam(zn, text)       # W 监督更新 (权重记忆)
-            self._store_answer_vec(text)    # fast 索引 → 答案向量
+            if self.lam_enabled:
+                self._learn_lam(zn, text)   # W 监督更新 (专项)
+                self._store_answer_vec(text)  # fast 索引 → 答案向量
             self.entry_meta[len(store) - 1] = {"learned_at": self.tick,
                                                "correct_n": 0, "wrong_n": 0}
         self.lifecycle["learned"] += 1                 # 新增范式

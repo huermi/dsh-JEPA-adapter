@@ -1,6 +1,7 @@
 """分层记忆验证 (memory_layers_check.py) — 矛盾运动沉淀结构
 验证: 持续学习学下去 = 学新不毁旧 (晋升到低频层的核心知识在高压学习下仍保留)."""
 import os as _os
+import os
 REPO_ROOT = _os.path.dirname(_os.path.abspath(__file__))
 import sys
 import numpy as np

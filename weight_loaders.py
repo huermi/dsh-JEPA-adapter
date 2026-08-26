@@ -10,6 +10,7 @@
 所有加载器输出统一的 (encoder, source_name, notes)
 """
 import torch
+import os
 import torch.nn as nn
 from safetensors.torch import load_file
 

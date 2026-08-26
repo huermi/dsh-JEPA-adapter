@@ -55,6 +55,13 @@ class PluginConfig:
     # 未见形状规划成功率翻倍的机制 — 软更新让相似输入泛化, 硬写入只精确匹配).
     soft_align: bool = True
     soft_align_alpha: float = 0.1   # 每步校准步长 (小 → 稳定)
+    # ── 权重记忆 LAM (落点5 专项开关) ────────────────────
+    # 辩证审视结论: LAM 仅对关系型知识有效 (事实型任务 lam_hits=0),
+    # 默认关闭 — 转"专项模式" (关系推理域显式开启), 不再全时参与.
+    lam_enabled: bool = False
+    lam_alpha: float = 0.1          # delta 学习率
+    # ── 矛盾处理协议 (辩证审视: 转专项开关, 消融可关) ──
+    conflict_gate: bool = True
 
     # ── 环境变量加载 (JEPA_LEARNING / JEPA_MEMORY / JEPA_SLEEP /
     #    JEPA_TOOLS / JEPA_RESPOND_MODE / JEPA_ARCHIVE / JEPA_PORT ...) ──
@@ -74,6 +81,9 @@ class PluginConfig:
         cfg.soft_align = _bool("JEPA_SOFT_ALIGN", cfg.soft_align)
         if env.get("JEPA_SOFT_ALIGN_ALPHA"):
             cfg.soft_align_alpha = float(env["JEPA_SOFT_ALIGN_ALPHA"])
+        cfg.lam_enabled = _bool("JEPA_LAM", cfg.lam_enabled)
+        if env.get("JEPA_LAM_ALPHA"):
+            cfg.lam_alpha = float(env["JEPA_LAM_ALPHA"])
         if env.get("JEPA_RESPOND_CAP"):
             cfg.respond_cap = int(env["JEPA_RESPOND_CAP"])
         cfg.learning = _bool("JEPA_LEARNING", cfg.learning)

@@ -7,6 +7,7 @@
 对应《智能论批判》认知病理学四型的工程化可观测判据.
 """
 import os as _os
+import os
 REPO_ROOT = _os.path.dirname(_os.path.abspath(__file__))
 import sys
 

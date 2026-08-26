@@ -1,5 +1,6 @@
 """LAM 接入验证: 真实 MiniLM, 教材内化 → 未见变体 W 兜底."""
 import sys
+import os
 import numpy as np
 sys.path.insert(0, REPO_ROOT)
 sys.path.insert(0, os.path.join(REPO_ROOT, "body"))

@@ -20,6 +20,7 @@
 """
 from __future__ import annotations
 
+import os
 from typing import Optional
 
 import numpy as np
@@ -167,7 +168,10 @@ class CallMemory:
         """外部判定反馈 (可证伪通道, 命题5): 判定正确 → verified;
         判定错误 → falsified (该模式被证伪, 后续不复用 — 反例驱动积累).
         同时撤销被证伪调用的统计先验计数 (词表统计化: 偏好可被证伪修正).
-        "检索命中的回答要求与结果一致才可复用"."""
+        "检索命中的回答要求与结果一致才可复用".
+        消融门控: JEPA_NO_VERIFY=1 关闭 (baseline_ablation 用)."""
+        if os.environ.get("JEPA_NO_VERIFY", "").strip().lower() in ("1", "true"):
+            return
         if idx < 0 or idx >= len(self.calls):
             return
         m = self.meta.setdefault(idx, {"status": "unverified",

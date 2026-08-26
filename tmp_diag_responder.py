@@ -1,5 +1,6 @@
 """诊断: 200 条知识内化后, responder 对题目的检索行为"""
 import sys
+import os
 import numpy as np
 
 sys.path.insert(0, REPO_ROOT)

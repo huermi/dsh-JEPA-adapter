@@ -36,3 +36,6 @@ _relativize_paths.py
 
 # ── 数据集 (大文件/版权) ──
 data/
+
+# ── 自治运行产物 ──
+agent_state/
